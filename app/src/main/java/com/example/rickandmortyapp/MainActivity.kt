@@ -19,8 +19,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.CertificatePinner
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
 
 private val BackgroundColor = Color(0xFFF3F7F6)
 private val PrimaryColor = Color(0xFF039BE5)
@@ -39,6 +41,17 @@ data class Character(
 
 class MainActivity : ComponentActivity() {
 
+    private val client = OkHttpClient.Builder()
+        .certificatePinner(
+            CertificatePinner.Builder()
+                .add(
+                    "rickandmortyapi.com",
+                    "sha256/4HQtdsbE14lqcEw5YHG4JVx5rHWfpCmS09cZ0yfVd4U="
+                )
+                .build()
+        )
+        .build()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -49,17 +62,20 @@ class MainActivity : ComponentActivity() {
     fun loadCharacters(onResult: (List<Character>) -> Unit) {
         Thread {
             try {
-                val url = URL("https://rickandmortyapi.com/api/character")
-                val connection = url.openConnection() as HttpURLConnection
-                connection.requestMethod = "GET"
+                val request = Request.Builder()
+                    .url("https://rickandmortyapi.com/api/character")
+                    .get()
+                    .build()
 
-                val response = connection.inputStream.bufferedReader().use {
-                    it.readText()
+                val responseText = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IOException("HTTP ${response.code}")
+                    }
+
+                    response.body?.string() ?: throw IOException("Pusta odpowiedź")
                 }
 
-                connection.disconnect()
-
-                val json = JSONObject(response)
+                val json = JSONObject(responseText)
                 val results = json.getJSONArray("results")
                 val characters = mutableListOf<Character>()
 
@@ -94,17 +110,20 @@ class MainActivity : ComponentActivity() {
     ) {
         Thread {
             try {
-                val url = URL("https://rickandmortyapi.com/api/character/$id")
-                val connection = url.openConnection() as HttpURLConnection
-                connection.requestMethod = "GET"
+                val request = Request.Builder()
+                    .url("https://rickandmortyapi.com/api/character/$id")
+                    .get()
+                    .build()
 
-                val response = connection.inputStream.bufferedReader().use {
-                    it.readText()
+                val responseText = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IOException("HTTP ${response.code}")
+                    }
+
+                    response.body?.string() ?: throw IOException("Pusta odpowiedź")
                 }
 
-                connection.disconnect()
-
-                val item = JSONObject(response)
+                val item = JSONObject(responseText)
 
                 val character = Character(
                     id = item.getInt("id"),
